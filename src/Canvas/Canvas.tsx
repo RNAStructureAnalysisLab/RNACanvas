@@ -74,12 +74,12 @@ export function Canvas({
    */
   // const [selectedMotifMeshState, setSelectedMotifMeshState] = useState<Set<Motif>>(new Set());
   const selectedMotifMeshState = useRef<Set<Motif>>(new Set());
-  const lockedMotifIdState = useRef<string[]>([]);
+  const lockedMotifIdState = useRef<Set<string>>(new Set());
   const [cursorStyle, setCursorStyle] = useState('auto');
   const [selectedMotifIds, setSelectedmotifIds] = useState<Set<string>>(new Set());
   const [scoreRMSD, setScoreRMSD] = useState<ScoreInfo[][]>([]);
   const [kabschRMSD, setKabschRMSD] = useState<number[][]>([]);
-  const [lockedMotifIds, setLockedMotifIds] = useState<string[]>([]);
+  const [lockedMotifIds, setLockedMotifIds] = useState<Set<string>>(new Set());
 
   /**
    * ____________________________________________________________________________________________
@@ -168,7 +168,7 @@ export function Canvas({
 
     if (!motif ||
         selectedMotifMeshState.current.has(motif) ||
-        lockedMotifIdState.current.includes(motif.uuid) ||
+        lockedMotifIdState.current.has(motif.uuid) ||
         hardLockedMotifIds.includes(motif.uuid)) {
       return;
     }
@@ -243,7 +243,7 @@ export function Canvas({
         // Translate all unlocked motifs
         selectedMotifMeshState.current.forEach((element: Motif) => {
           if (
-            !lockedMotifIdState.current.includes(element.uuid) &&
+            !lockedMotifIdState.current.has(element.uuid) &&
             !hardLockedMotifIds.includes(element.uuid)
           ) {
             element.translate(-deltaX, -deltaY, 0);
@@ -267,7 +267,7 @@ export function Canvas({
 
         // accumulatedRotationQ.multiplyQuaternions(rotationQuat, accumulatedRotationQ);
         selectedMotifMeshState.current.forEach((element: Motif) => {
-          if (!lockedMotifIdState.current.includes(element.uuid) &&
+          if (!lockedMotifIdState.current.has(element.uuid) &&
               !hardLockedMotifIds.includes(element.uuid)) {
             // element.quaternion.multiplyQuaternions(rotationQuat, element.quaternion);
             element.rotate(axisVec, angle);
@@ -302,7 +302,7 @@ export function Canvas({
       selectedMotifMeshState.current.forEach((element: Motif) => {
         // Adjust the scale of the selected motif based on the zoom direction
         if (
-          !lockedMotifIdState.current.includes(element.uuid) &&
+          !lockedMotifIdState.current.has(element.uuid) &&
           !hardLockedMotifIds.includes(element.uuid) &&
           !((element.scale <= 1) && zoomDirection === -1) &&
           !((element.scale >= 30) && zoomDirection === 1)
@@ -367,7 +367,7 @@ export function Canvas({
 
     const angle = (event.rotationAxis.length() / 500) * (6 * Math.PI);
     selectedMotifMeshState.current.forEach((element: Motif) => {
-      if (!lockedMotifIdState.current.includes(element.uuid) &&
+      if (!lockedMotifIdState.current.has(element.uuid) &&
           !hardLockedMotifIds.includes(element.uuid)) {
         // element.quaternion.multiplyQuaternions(rotationQuat, element.quaternion);
         element.rotate(event.rotationAxis, angle);
@@ -393,7 +393,7 @@ export function Canvas({
     event.translationDirection.multiplyScalar(0.5);
     // console.log(selectedMotifMeshState);
     selectedMotifMeshState.current.forEach((element: Motif) => {
-      if (!lockedMotifIdState.current.includes(element.uuid) &&
+      if (!lockedMotifIdState.current.has(element.uuid) &&
           !hardLockedMotifIds.includes(element.uuid)) {
         // console.log('translating ', element);
         element.translate(

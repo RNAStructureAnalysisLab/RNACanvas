@@ -8,6 +8,79 @@ import { rotateAllPoints } from './RotateAtoms';
 import { Motif } from '@/src/3D';
 import { Vec3 } from '@/src/Math';
 
+export interface SlidingWindowRange {
+  start: number;
+  length: number;
+}
+
+export interface SlidingWindowMatch {
+  rmsd: number;
+  coordinates1Range: SlidingWindowRange;
+  coordinates2Range: SlidingWindowRange;
+  /** Original C1' coordinate indices included in the winning window (set when a mask is used). */
+  coordinates1Indices?: number[];
+  coordinates2Indices?: number[];
+}
+
+export function pickAllowedCoordinates(
+  coordinates: Vec3[],
+  allowedIndices?: number[],
+): { coordinates: Vec3[]; indexMap: number[] } {
+  if (!allowedIndices || allowedIndices.length === 0) {
+    return {
+      coordinates,
+      indexMap: coordinates.map((_, index) => index),
+    };
+  }
+  const picked: Vec3[] = [];
+  const indexMap: number[] = [];
+  allowedIndices.forEach((index) => {
+    const coordinate = coordinates[index];
+    if (!coordinate) return;
+    picked.push(coordinate);
+    indexMap.push(index);
+  });
+  return { coordinates: picked, indexMap };
+}
+
+function mapFilteredWindowToOriginal(
+  range: SlidingWindowRange,
+  indexMap: number[],
+): { range: SlidingWindowRange; indices: number[] } {
+  if (range.length <= 0 || indexMap.length === 0) {
+    return { range: { start: 0, length: 0 }, indices: [] };
+  }
+  const indices = indexMap.slice(range.start, range.start + range.length);
+  const start = indices[0] ?? 0;
+  const end = indices[indices.length - 1] ?? start;
+  return {
+    range: { start, length: end - start + 1 },
+    indices,
+  };
+}
+
+function centerCoordinates(coordinates: Vec3[]): Vec3[] {
+  if (coordinates.length === 0) return [];
+  const centroid = coordinates.reduce(
+    (sum, point) => ({
+      x: sum.x + point.x,
+      y: sum.y + point.y,
+      z: sum.z + point.z,
+    }),
+    { x: 0, y: 0, z: 0 },
+  );
+  centroid.x /= coordinates.length;
+  centroid.y /= coordinates.length;
+  centroid.z /= coordinates.length;
+  return coordinates.map(
+    (point) => new Vec3(
+      point.x - centroid.x,
+      point.y - centroid.y,
+      point.z - centroid.z,
+    ),
+  );
+}
+
 /**
  * Calculates the RMSD between two arrays of vector points
  * @param coordinates1 An array of Vector3 coordinates
@@ -58,30 +131,92 @@ export function getRMSD(a: any, b: any): number {
     return Math.sqrt(meanSquaredDistance);
 }
 
-//Temporory solution must be replaced with alignment or userdefined nucleotide input
-export function calculateRMSDSlide(coordinates1: Vec3[],
-  coordinates2: Vec3[]): number {
+/**
+ * Finds the same best contiguous overlap used by calculateRMSDSlide, while
+ * retaining the coordinate ranges needed to explain the score in a renderer.
+ */
+export function findRMSDSlidingWindow(
+  coordinates1: Vec3[],
+  coordinates2: Vec3[],
+  allowedIndices1?: number[],
+  allowedIndices2?: number[],
+): SlidingWindowMatch {
     try {
-      // Find the smallest size of coordinates
+      const picked1 = pickAllowedCoordinates(coordinates1, allowedIndices1);
+      const picked2 = pickAllowedCoordinates(coordinates2, allowedIndices2);
+      coordinates1 = picked1.coordinates;
+      coordinates2 = picked2.coordinates;
+      const indexMap1 = picked1.indexMap;
+      const indexMap2 = picked2.indexMap;
+      const usesMask = Boolean(
+        (allowedIndices1 && allowedIndices1.length > 0)
+        || (allowedIndices2 && allowedIndices2.length > 0),
+      );
+
       const minLength = Math.min(coordinates1.length, coordinates2.length);
-      const smallObj = minLength === coordinates1.length ? coordinates1 : coordinates2;
-      const largeObj = minLength === coordinates1.length ? coordinates2 : coordinates1;
+      const coordinates1IsSmall = minLength === coordinates1.length;
+      const smallObj = coordinates1IsSmall ? coordinates1 : coordinates2;
+      const largeObj = coordinates1IsSmall ? coordinates2 : coordinates1;
       const iterations = largeObj.length - smallObj.length + 1;
 
-      const trimmedCoordinates1 = smallObj.slice(0, minLength);
-      let minRMSD = 1000.00;
+      if (minLength === 0) {
+        return {
+          rmsd: 1000,
+          coordinates1Range: { start: 0, length: 0 },
+          coordinates2Range: { start: 0, length: 0 },
+        };
+      }
+
+      const trimmedCoordinates1 = usesMask
+        ? centerCoordinates(smallObj.slice(0, minLength))
+        : smallObj.slice(0, minLength);
+      let minRMSD = Number.POSITIVE_INFINITY;
+      let bestStartPosition = 0;
 
       for (let startPosition = 0; startPosition < iterations; startPosition += 1) {
-        // Take only the first `minLength` coordinates
-        const trimmedCoordinates2 = largeObj.slice(startPosition, startPosition + minLength);
+        const candidateCoordinates2 = largeObj.slice(startPosition, startPosition + minLength);
+        const trimmedCoordinates2 = usesMask
+          ? centerCoordinates(candidateCoordinates2)
+          : candidateCoordinates2;
         const rmsd = getRMSD(trimmedCoordinates1, trimmedCoordinates2);
 
         if (rmsd < minRMSD) {
           minRMSD = rmsd;
+          bestStartPosition = startPosition;
         }
       }
-      return minRMSD;
+      const filteredRange1: SlidingWindowRange = {
+        start: coordinates1IsSmall ? 0 : bestStartPosition,
+        length: minLength,
+      };
+      const filteredRange2: SlidingWindowRange = {
+        start: coordinates1IsSmall ? bestStartPosition : 0,
+        length: minLength,
+      };
+
+      if (!usesMask) {
+        return {
+          rmsd: minRMSD,
+          coordinates1Range: filteredRange1,
+          coordinates2Range: filteredRange2,
+        };
+      }
+
+      const mapped1 = mapFilteredWindowToOriginal(filteredRange1, indexMap1);
+      const mapped2 = mapFilteredWindowToOriginal(filteredRange2, indexMap2);
+      return {
+        rmsd: minRMSD,
+        coordinates1Range: mapped1.range,
+        coordinates2Range: mapped2.range,
+        coordinates1Indices: mapped1.indices,
+        coordinates2Indices: mapped2.indices,
+      };
     } catch (error) {
       throw new Error('Error in RMSD calculation');
     }
+}
+
+// Temporary solution must be replaced with alignment or user-defined nucleotide input.
+export function calculateRMSDSlide(coordinates1: Vec3[], coordinates2: Vec3[]): number {
+  return findRMSDSlidingWindow(coordinates1, coordinates2).rmsd;
 }

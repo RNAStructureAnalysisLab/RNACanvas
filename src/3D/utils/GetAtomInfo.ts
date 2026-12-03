@@ -6,14 +6,29 @@
 import { Motif, MotifMesh } from '@/src/3D';
 import { Vec3 } from '@/src/Math';
 
+export interface AtomCoordinateData {
+  coordinates: Vec3[];
+  residueIndices: number[];
+}
+
 export async function parseAtomCoords(meshObject: MotifMesh): Promise<Vec3[]> {
+  return (await parseAtomCoordinateData(meshObject)).coordinates;
+}
+
+/**
+ * Extract C1' coordinates and retain the residue index that produced each point.
+ * The index follows Object.entries(meshObject), which is also the render order used
+ * when getMotif creates its Residue children.
+ */
+export async function parseAtomCoordinateData(meshObject: MotifMesh): Promise<AtomCoordinateData> {
   // const response = await fetch(`/${fileName}`);
   // const jsonData = await response.json();
 
   const coordinates: Vec3[] = [];
+  const residueIndices: number[] = [];
   // parse the jsonData and pull out the atom positions
-  for (const [key] of Object.entries(meshObject)) {
-    const atomMap: { [key: string]: string[] } = meshObject[key][0];
+  for (const [residueIndex, [key, residue]] of Object.entries(meshObject).entries()) {
+    const atomMap: { [key: string]: string[] } = residue[0];
     // for (const [atomKey] of Object.entries(atomMap)) {
     //   coordinates.push(parseFloat(atomMap[atomKey][0]),
     //   parseFloat(atomMap[atomKey][1]), parseFloat(atomMap[atomKey][2]));
@@ -26,10 +41,11 @@ export async function parseAtomCoords(meshObject: MotifMesh): Promise<Vec3[]> {
           parseFloat(atomMap["\"C1'\""][2])
         )
       );
+      residueIndices.push(residueIndex);
     }
   }
 
-  return coordinates;
+  return { coordinates, residueIndices };
 }
 
 // async function getAtomCoords(fileName: string): Promise<Vec3[]> {
