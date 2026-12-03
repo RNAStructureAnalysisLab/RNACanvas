@@ -1,6 +1,6 @@
 {
   "name": "@judah-silva/rnacanvas",
-  "version": "0.0.6",
+  "version": "0.0.11",
   "description": "A 3D Canvas for displaying and interacting with custom RNA models. Powered by BabylonJS.",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -10,7 +10,10 @@
   },
   "module": "./dist/index.mjs",
   "scripts": {
-    "build": "tsup"
+    "build": "tsup",
+    "build:watch": "tsup --watch",
+    "test": "npm run build && node --test test/**/*.test.cjs",
+    "prepack": "npm run build"
   },
   "keywords": [
     "rna",
@@ -21,13 +24,16 @@
   "author": "Judah Silva",
   "dependencies": {
     "@babylonjs/core": "^7.50.0",
-    "numeric": "^1.2.6",
-    "react": "18.2.0"
+    "numeric": "^1.2.6"
+  },
+  "peerDependencies": {
+    "react": ">=18 <20"
   },
   "devDependencies": {
     "@types/estree": "^1.0.7",
     "@types/numeric": "1.2.6",
     "@types/react": "18.2.35",
+    "react": "18.2.0",
     "tsup": "^8.4.0",
     "typescript": "^5.8.3"
   }

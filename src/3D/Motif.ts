@@ -10,6 +10,7 @@ import { Quat, Vec3 } from '@/src/Math';
 
 interface userData {
   atomInfo: Vec3[];
+  atomResidueIndices: number[];
   fileName: string;
 }
 
@@ -27,6 +28,7 @@ export class Motif extends Group<Residue> {
     super(name, tempScene);
     this.userData = {
       atomInfo: [],
+      atomResidueIndices: [],
       fileName: '',
     };
   }

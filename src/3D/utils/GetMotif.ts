@@ -5,7 +5,7 @@
  */
 
 import { getPoints } from './GetPoints';
-import { MeshObject, Motif, parseAtomCoords, Residue } from '@/src/3D';
+import { MeshObject, Motif, parseAtomCoordinateData, Residue } from '@/src/3D';
 
 export type MotifMesh = Record<string, any>;
 /**
@@ -59,7 +59,9 @@ export async function getMotif(
     }
 
     motif.userData.fileName = motifName;
-    motif.userData.atomInfo = await parseAtomCoords(motifMesh);
+    const atomCoordinateData = await parseAtomCoordinateData(motifMesh);
+    motif.userData.atomInfo = atomCoordinateData.coordinates;
+    motif.userData.atomResidueIndices = atomCoordinateData.residueIndices;
     return motif;
 }
 

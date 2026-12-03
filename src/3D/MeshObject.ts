@@ -50,10 +50,17 @@ export class MeshObject {
    */
   createAndSetMaterial(color: string) {
     const mat = new StandardMaterial('mat');
-    const color3 = Color3.FromHexString(`#${color.replace(/^0x/, '')}`);
+    const color3 = Color3.FromHexString(normalizeColor(color));
     mat.diffuseColor = color3;
     mat.specularColor = color3;
     this._mesh.material = mat;
+  }
+
+  colorMaterial(color: string) {
+    const mat = this._mesh.material as StandardMaterial;
+    const color3 = Color3.FromHexString(normalizeColor(color));
+    mat.diffuseColor = color3;
+    mat.specularColor = color3;
   }
 
   setNewMesh(mesh: Mesh): MeshObject {
@@ -68,4 +75,9 @@ export class MeshObject {
   get uuid(): string {
     return this._mesh.uniqueId.toString();
   }
+}
+
+function normalizeColor(color: string): string {
+  if (color.startsWith('#')) return color;
+  return `#${color.replace(/^0x/i, '')}`;
 }
